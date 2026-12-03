@@ -19,6 +19,9 @@ x-app-env:
   GLPI_API_PASSWORD: ${GLPI_API_PASSWORD:-}
   GLPI_V1_APP_TOKEN: ${GLPI_V1_APP_TOKEN:-}
   GLPI_V1_USER_TOKEN: ${GLPI_V1_USER_TOKEN:-}
+  GLPI_ENTITY_ID: ${GLPI_ENTITY_ID:-}
+  GLPI_FALLBACK_ENTITY_ID: ${GLPI_FALLBACK_ENTITY_ID:-9}
+  GLPI_PRODUCT: ${GLPI_PRODUCT-DataAgileOS}
   DATABASE_URL: postgresql+psycopg://${POSTGRES_RUNTIME_USER:-${POSTGRES_USER:-agenteos}}:${POSTGRES_RUNTIME_PASSWORD:-${POSTGRES_PASSWORD:?defina
     POSTGRES_PASSWORD no .env}}@postgres:5432/${POSTGRES_DB:-agenteos}
   REDIS_URL: redis://redis:6379/0
@@ -39,6 +42,7 @@ volumes:
   agent_specs_data: null
   chat_uploads: null
   postgres_data: null
+  pg_backups: null
   redis_data: null
   qdrant_data: null
   grafana_data: null
@@ -75,6 +79,61 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+  pg-backup:
+    restart: unless-stopped
+    image: postgres:16
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint:
+    - /bin/sh
+    - /opt/pg-backup/pg-backup.sh
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-agenteos}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      POSTGRES_DB: ${POSTGRES_DB:-agenteos}
+      TZ: ${TZ:-America/Sao_Paulo}
+      PG_BACKUP_HOUR: ${PG_BACKUP_HOUR:-3}
+      PG_BACKUP_MAX_AGE_H: ${PG_BACKUP_MAX_AGE_H:-26}
+      PG_BACKUP_ATTOPTIONS_OK: ${PG_BACKUP_ATTOPTIONS_OK:-}
+    volumes:
+    - ./infra/pg-backup:/opt/pg-backup:ro
+    - pg_backups:/backups
+    healthcheck:
+      test:
+      - CMD
+      - /bin/sh
+      - /opt/pg-backup/pg-backup.sh
+      - --check
+      interval: 1m
+      timeout: 5s
+      retries: 3
+  pg-backup-upload:
+    restart: unless-stopped
+    image: rclone/rclone:1.73.2@sha256:8a17d9b5cd5ce71bbb42e49e92ee83575d7fb03f6233d949d328e9d029b9376d
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint:
+    - /bin/sh
+    - /opt/pg-backup/pg-backup-upload.sh
+    env_file:
+    - path: ${PG_BACKUP_RCLONE_ENV_FILE:-./.env.pg-backup-rclone}
+      required: false
+    environment:
+      PG_BACKUP_RCLONE_REMOTE: ${PG_BACKUP_RCLONE_REMOTE:-}
+    volumes:
+    - ./infra/pg-backup:/opt/pg-backup:ro
+    - pg_backups:/backups
+    healthcheck:
+      test:
+      - CMD
+      - /bin/sh
+      - /opt/pg-backup/pg-backup-upload.sh
+      - --check
+      interval: 1m
+      timeout: 5s
+      retries: 3
   redis:
     restart: unless-stopped
     image: redis:7-alpine
@@ -457,6 +516,9 @@ services:
       GLPI_API_PASSWORD: ${GLPI_API_PASSWORD:-}
       GLPI_V1_APP_TOKEN: ${GLPI_V1_APP_TOKEN:-}
       GLPI_V1_USER_TOKEN: ${GLPI_V1_USER_TOKEN:-}
+      GLPI_ENTITY_ID: ${GLPI_ENTITY_ID:-}
+      GLPI_FALLBACK_ENTITY_ID: ${GLPI_FALLBACK_ENTITY_ID:-9}
+      GLPI_PRODUCT: ${GLPI_PRODUCT-DataAgileOS}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_RUNTIME_USER:-${POSTGRES_USER:-agenteos}}:${POSTGRES_RUNTIME_PASSWORD:-${POSTGRES_PASSWORD:?defina
         POSTGRES_PASSWORD no .env}}@postgres:5432/${POSTGRES_DB:-agenteos}
       REDIS_URL: redis://redis:6379/0
@@ -545,6 +607,9 @@ services:
       GLPI_API_PASSWORD: ${GLPI_API_PASSWORD:-}
       GLPI_V1_APP_TOKEN: ${GLPI_V1_APP_TOKEN:-}
       GLPI_V1_USER_TOKEN: ${GLPI_V1_USER_TOKEN:-}
+      GLPI_ENTITY_ID: ${GLPI_ENTITY_ID:-}
+      GLPI_FALLBACK_ENTITY_ID: ${GLPI_FALLBACK_ENTITY_ID:-9}
+      GLPI_PRODUCT: ${GLPI_PRODUCT-DataAgileOS}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_RUNTIME_USER:-${POSTGRES_USER:-agenteos}}:${POSTGRES_RUNTIME_PASSWORD:-${POSTGRES_PASSWORD:?defina
         POSTGRES_PASSWORD no .env}}@postgres:5432/${POSTGRES_DB:-agenteos}
       REDIS_URL: redis://redis:6379/0
@@ -557,6 +622,7 @@ services:
       OTEL_SERVICE_NAME: mcp-server
       MCP_ENABLED: ${MCP_ENABLED:-false}
       MCP_ALLOWED_TENANT_IDS: ${MCP_ALLOWED_TENANT_IDS:-[]}
+      MCP_PLATFORM_TENANT_ID: ${MCP_PLATFORM_TENANT_ID:-}
       MCP_TRUSTED_PROXY_HOPS: ${MCP_TRUSTED_PROXY_HOPS:-2}
       AGENT_SPECS_STORE_ROOT: ${AGENT_SPECS_STORE_ROOT:-/var/lib/agenteos/specs}
       AGENT_RUNTIME_URL: http://agent-runtime:8000
@@ -602,6 +668,9 @@ services:
       GLPI_API_PASSWORD: ${GLPI_API_PASSWORD:-}
       GLPI_V1_APP_TOKEN: ${GLPI_V1_APP_TOKEN:-}
       GLPI_V1_USER_TOKEN: ${GLPI_V1_USER_TOKEN:-}
+      GLPI_ENTITY_ID: ${GLPI_ENTITY_ID:-}
+      GLPI_FALLBACK_ENTITY_ID: ${GLPI_FALLBACK_ENTITY_ID:-9}
+      GLPI_PRODUCT: ${GLPI_PRODUCT-DataAgileOS}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_RUNTIME_USER:-${POSTGRES_USER:-agenteos}}:${POSTGRES_RUNTIME_PASSWORD:-${POSTGRES_PASSWORD:?defina
         POSTGRES_PASSWORD no .env}}@postgres:5432/${POSTGRES_DB:-agenteos}
       REDIS_URL: redis://redis:6379/0
@@ -669,6 +738,9 @@ services:
       GLPI_API_PASSWORD: ${GLPI_API_PASSWORD:-}
       GLPI_V1_APP_TOKEN: ${GLPI_V1_APP_TOKEN:-}
       GLPI_V1_USER_TOKEN: ${GLPI_V1_USER_TOKEN:-}
+      GLPI_ENTITY_ID: ${GLPI_ENTITY_ID:-}
+      GLPI_FALLBACK_ENTITY_ID: ${GLPI_FALLBACK_ENTITY_ID:-9}
+      GLPI_PRODUCT: ${GLPI_PRODUCT-DataAgileOS}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_RUNTIME_USER:-${POSTGRES_USER:-agenteos}}:${POSTGRES_RUNTIME_PASSWORD:-${POSTGRES_PASSWORD:?defina
         POSTGRES_PASSWORD no .env}}@postgres:5432/${POSTGRES_DB:-agenteos}
       REDIS_URL: redis://redis:6379/0
@@ -724,6 +796,9 @@ services:
       GLPI_API_PASSWORD: ${GLPI_API_PASSWORD:-}
       GLPI_V1_APP_TOKEN: ${GLPI_V1_APP_TOKEN:-}
       GLPI_V1_USER_TOKEN: ${GLPI_V1_USER_TOKEN:-}
+      GLPI_ENTITY_ID: ${GLPI_ENTITY_ID:-}
+      GLPI_FALLBACK_ENTITY_ID: ${GLPI_FALLBACK_ENTITY_ID:-9}
+      GLPI_PRODUCT: ${GLPI_PRODUCT-DataAgileOS}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_RUNTIME_USER:-${POSTGRES_USER:-agenteos}}:${POSTGRES_RUNTIME_PASSWORD:-${POSTGRES_PASSWORD:?defina
         POSTGRES_PASSWORD no .env}}@postgres:5432/${POSTGRES_DB:-agenteos}
       REDIS_URL: redis://redis:6379/0
@@ -787,6 +862,9 @@ services:
       GLPI_API_PASSWORD: ${GLPI_API_PASSWORD:-}
       GLPI_V1_APP_TOKEN: ${GLPI_V1_APP_TOKEN:-}
       GLPI_V1_USER_TOKEN: ${GLPI_V1_USER_TOKEN:-}
+      GLPI_ENTITY_ID: ${GLPI_ENTITY_ID:-}
+      GLPI_FALLBACK_ENTITY_ID: ${GLPI_FALLBACK_ENTITY_ID:-9}
+      GLPI_PRODUCT: ${GLPI_PRODUCT-DataAgileOS}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_RUNTIME_USER:-${POSTGRES_USER:-agenteos}}:${POSTGRES_RUNTIME_PASSWORD:-${POSTGRES_PASSWORD:?defina
         POSTGRES_PASSWORD no .env}}@postgres:5432/${POSTGRES_DB:-agenteos}
       REDIS_URL: redis://redis:6379/0
@@ -829,6 +907,9 @@ services:
       GLPI_API_PASSWORD: ${GLPI_API_PASSWORD:-}
       GLPI_V1_APP_TOKEN: ${GLPI_V1_APP_TOKEN:-}
       GLPI_V1_USER_TOKEN: ${GLPI_V1_USER_TOKEN:-}
+      GLPI_ENTITY_ID: ${GLPI_ENTITY_ID:-}
+      GLPI_FALLBACK_ENTITY_ID: ${GLPI_FALLBACK_ENTITY_ID:-9}
+      GLPI_PRODUCT: ${GLPI_PRODUCT-DataAgileOS}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_RUNTIME_USER:-${POSTGRES_USER:-agenteos}}:${POSTGRES_RUNTIME_PASSWORD:-${POSTGRES_PASSWORD:?defina
         POSTGRES_PASSWORD no .env}}@postgres:5432/${POSTGRES_DB:-agenteos}
       REDIS_URL: redis://redis:6379/0
@@ -869,6 +950,9 @@ services:
       GLPI_API_PASSWORD: ${GLPI_API_PASSWORD:-}
       GLPI_V1_APP_TOKEN: ${GLPI_V1_APP_TOKEN:-}
       GLPI_V1_USER_TOKEN: ${GLPI_V1_USER_TOKEN:-}
+      GLPI_ENTITY_ID: ${GLPI_ENTITY_ID:-}
+      GLPI_FALLBACK_ENTITY_ID: ${GLPI_FALLBACK_ENTITY_ID:-9}
+      GLPI_PRODUCT: ${GLPI_PRODUCT-DataAgileOS}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_RUNTIME_USER:-${POSTGRES_USER:-agenteos}}:${POSTGRES_RUNTIME_PASSWORD:-${POSTGRES_PASSWORD:?defina
         POSTGRES_PASSWORD no .env}}@postgres:5432/${POSTGRES_DB:-agenteos}
       REDIS_URL: redis://redis:6379/0
@@ -922,6 +1006,9 @@ services:
       GLPI_API_PASSWORD: ${GLPI_API_PASSWORD:-}
       GLPI_V1_APP_TOKEN: ${GLPI_V1_APP_TOKEN:-}
       GLPI_V1_USER_TOKEN: ${GLPI_V1_USER_TOKEN:-}
+      GLPI_ENTITY_ID: ${GLPI_ENTITY_ID:-}
+      GLPI_FALLBACK_ENTITY_ID: ${GLPI_FALLBACK_ENTITY_ID:-9}
+      GLPI_PRODUCT: ${GLPI_PRODUCT-DataAgileOS}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_RUNTIME_USER:-${POSTGRES_USER:-agenteos}}:${POSTGRES_RUNTIME_PASSWORD:-${POSTGRES_PASSWORD:?defina
         POSTGRES_PASSWORD no .env}}@postgres:5432/${POSTGRES_DB:-agenteos}
       REDIS_URL: redis://redis:6379/0
@@ -977,6 +1064,9 @@ services:
       GLPI_API_PASSWORD: ${GLPI_API_PASSWORD:-}
       GLPI_V1_APP_TOKEN: ${GLPI_V1_APP_TOKEN:-}
       GLPI_V1_USER_TOKEN: ${GLPI_V1_USER_TOKEN:-}
+      GLPI_ENTITY_ID: ${GLPI_ENTITY_ID:-}
+      GLPI_FALLBACK_ENTITY_ID: ${GLPI_FALLBACK_ENTITY_ID:-9}
+      GLPI_PRODUCT: ${GLPI_PRODUCT-DataAgileOS}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_RUNTIME_USER:-${POSTGRES_USER:-agenteos}}:${POSTGRES_RUNTIME_PASSWORD:-${POSTGRES_PASSWORD:?defina
         POSTGRES_PASSWORD no .env}}@postgres:5432/${POSTGRES_DB:-agenteos}
       REDIS_URL: redis://redis:6379/0
@@ -1035,6 +1125,9 @@ services:
       GLPI_API_PASSWORD: ${GLPI_API_PASSWORD:-}
       GLPI_V1_APP_TOKEN: ${GLPI_V1_APP_TOKEN:-}
       GLPI_V1_USER_TOKEN: ${GLPI_V1_USER_TOKEN:-}
+      GLPI_ENTITY_ID: ${GLPI_ENTITY_ID:-}
+      GLPI_FALLBACK_ENTITY_ID: ${GLPI_FALLBACK_ENTITY_ID:-9}
+      GLPI_PRODUCT: ${GLPI_PRODUCT-DataAgileOS}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_RUNTIME_USER:-${POSTGRES_USER:-agenteos}}:${POSTGRES_RUNTIME_PASSWORD:-${POSTGRES_PASSWORD:?defina
         POSTGRES_PASSWORD no .env}}@postgres:5432/${POSTGRES_DB:-agenteos}
       REDIS_URL: redis://redis:6379/0
@@ -1094,6 +1187,9 @@ services:
       GLPI_API_PASSWORD: ${GLPI_API_PASSWORD:-}
       GLPI_V1_APP_TOKEN: ${GLPI_V1_APP_TOKEN:-}
       GLPI_V1_USER_TOKEN: ${GLPI_V1_USER_TOKEN:-}
+      GLPI_ENTITY_ID: ${GLPI_ENTITY_ID:-}
+      GLPI_FALLBACK_ENTITY_ID: ${GLPI_FALLBACK_ENTITY_ID:-9}
+      GLPI_PRODUCT: ${GLPI_PRODUCT-DataAgileOS}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_RUNTIME_USER:-${POSTGRES_USER:-agenteos}}:${POSTGRES_RUNTIME_PASSWORD:-${POSTGRES_PASSWORD:?defina
         POSTGRES_PASSWORD no .env}}@postgres:5432/${POSTGRES_DB:-agenteos}
       REDIS_URL: redis://redis:6379/0
@@ -1154,6 +1250,9 @@ services:
       GLPI_API_PASSWORD: ${GLPI_API_PASSWORD:-}
       GLPI_V1_APP_TOKEN: ${GLPI_V1_APP_TOKEN:-}
       GLPI_V1_USER_TOKEN: ${GLPI_V1_USER_TOKEN:-}
+      GLPI_ENTITY_ID: ${GLPI_ENTITY_ID:-}
+      GLPI_FALLBACK_ENTITY_ID: ${GLPI_FALLBACK_ENTITY_ID:-9}
+      GLPI_PRODUCT: ${GLPI_PRODUCT-DataAgileOS}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_RUNTIME_USER:-${POSTGRES_USER:-agenteos}}:${POSTGRES_RUNTIME_PASSWORD:-${POSTGRES_PASSWORD:?defina
         POSTGRES_PASSWORD no .env}}@postgres:5432/${POSTGRES_DB:-agenteos}
       REDIS_URL: redis://redis:6379/0
