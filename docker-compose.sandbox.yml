@@ -7,6 +7,13 @@ x-app-env:
   APP_MODE: ${APP_MODE:-standard}
   DEMO_FIXTURES_ROOT: ${DEMO_FIXTURES_ROOT:-}
   LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  OBS_AMBIENTE: ${OBS_AMBIENTE:-prd}
+  OBS_TENANT: agenteos
+  OBS_ORIGEM: ${OBS_ORIGEM:-producao}
+  OBS_OTLP_ENDPOINT: ${OBS_OTLP_ENDPOINT:-}
+  PYROSCOPE_SERVER_ADDRESS: ${PYROSCOPE_SERVER_ADDRESS:-}
+  PYROSCOPE_TENANT_ID: ${PYROSCOPE_TENANT_ID:-agenteos}
+  OTEL_RESOURCE_ATTRIBUTES: tenant.id=agenteos,ambiente=${OBS_AMBIENTE:-prd},deployment.environment=${OBS_AMBIENTE:-prd}
   DEBUG: ${DEBUG:-false}
   OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
   SENTRY_DSN: ${SENTRY_DSN:-}
@@ -81,7 +88,7 @@ services:
       start_period: 10s
   pg-backup:
     restart: unless-stopped
-    image: postgres:16
+    image: ${IMAGE_PREFIX:-docker.dataagile.com.br/agenteos/agenteos-}pg-backup:${IMAGE_TAG:-latest}
     depends_on:
       postgres:
         condition: service_healthy
@@ -97,7 +104,6 @@ services:
       PG_BACKUP_MAX_AGE_H: ${PG_BACKUP_MAX_AGE_H:-26}
       PG_BACKUP_ATTOPTIONS_OK: ${PG_BACKUP_ATTOPTIONS_OK:-}
     volumes:
-    - ./infra/pg-backup:/opt/pg-backup:ro
     - pg_backups:/backups
     healthcheck:
       test:
@@ -108,9 +114,10 @@ services:
       interval: 1m
       timeout: 5s
       retries: 3
+    pull_policy: always
   pg-backup-upload:
     restart: unless-stopped
-    image: rclone/rclone:1.73.2@sha256:8a17d9b5cd5ce71bbb42e49e92ee83575d7fb03f6233d949d328e9d029b9376d
+    image: ${IMAGE_PREFIX:-docker.dataagile.com.br/agenteos/agenteos-}pg-backup-upload:${IMAGE_TAG:-latest}
     depends_on:
       postgres:
         condition: service_healthy
@@ -123,7 +130,6 @@ services:
     environment:
       PG_BACKUP_RCLONE_REMOTE: ${PG_BACKUP_RCLONE_REMOTE:-}
     volumes:
-    - ./infra/pg-backup:/opt/pg-backup:ro
     - pg_backups:/backups
     healthcheck:
       test:
@@ -134,6 +140,7 @@ services:
       interval: 1m
       timeout: 5s
       retries: 3
+    pull_policy: always
   redis:
     restart: unless-stopped
     image: redis:7-alpine
@@ -491,6 +498,11 @@ services:
     - channels
   api-gateway:
     restart: unless-stopped
+    labels:
+      observabilidade.agenteos.metrics.port: '8000'
+      observabilidade.agenteos.metrics.service: api-gateway-${OBS_AMBIENTE:-prd}
+      observabilidade.agenteos.metrics.ambiente: ${OBS_AMBIENTE:-prd}
+      observabilidade.agenteos.metrics.network: obs-agenteos-prd
     image: ${IMAGE_PREFIX:-docker.dataagile.com.br/agenteos/agenteos-}api-gateway:${IMAGE_TAG:-latest}
     init: true
     command:
@@ -504,6 +516,13 @@ services:
       APP_MODE: ${APP_MODE:-standard}
       DEMO_FIXTURES_ROOT: ${DEMO_FIXTURES_ROOT:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OBS_AMBIENTE: ${OBS_AMBIENTE:-prd}
+      OBS_TENANT: agenteos
+      OBS_ORIGEM: ${OBS_ORIGEM:-producao}
+      OBS_OTLP_ENDPOINT: ${OBS_OTLP_ENDPOINT:-}
+      PYROSCOPE_SERVER_ADDRESS: ${PYROSCOPE_SERVER_ADDRESS:-}
+      PYROSCOPE_TENANT_ID: ${PYROSCOPE_TENANT_ID:-agenteos}
+      OTEL_RESOURCE_ATTRIBUTES: tenant.id=agenteos,ambiente=${OBS_AMBIENTE:-prd},deployment.environment=${OBS_AMBIENTE:-prd}
       DEBUG: ${DEBUG:-false}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
       SENTRY_DSN: ${SENTRY_DSN:-}
@@ -528,7 +547,8 @@ services:
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@dataagile.com.br}
       INVITE_LINK_BASE: ${INVITE_LINK_BASE:?INVITE_LINK_BASE required (e.g. https://yourdomain)}
       WEB_BASE_URL: ${WEB_BASE_URL:-${INVITE_LINK_BASE:-}}
-      OTEL_SERVICE_NAME: api-gateway
+      OTEL_SERVICE_NAME: api-gateway-${OBS_AMBIENTE:-prd}
+      OBS_ERRO_TESTE_TOKEN: ${OBS_ERRO_TESTE_TOKEN:-}
       AGENT_RUNTIME_URL: http://agent-runtime:8000
       CHAT_JOB_URL_ALLOWED_HOSTS: ${CHAT_JOB_URL_ALLOWED_HOSTS:-}
       CHAT_JOB_DOWNLOAD_ALLOWED_HOSTS: ${CHAT_JOB_DOWNLOAD_ALLOWED_HOSTS:-}
@@ -595,6 +615,13 @@ services:
       APP_MODE: ${APP_MODE:-standard}
       DEMO_FIXTURES_ROOT: ${DEMO_FIXTURES_ROOT:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OBS_AMBIENTE: ${OBS_AMBIENTE:-prd}
+      OBS_TENANT: agenteos
+      OBS_ORIGEM: ${OBS_ORIGEM:-producao}
+      OBS_OTLP_ENDPOINT: ${OBS_OTLP_ENDPOINT:-}
+      PYROSCOPE_SERVER_ADDRESS: ${PYROSCOPE_SERVER_ADDRESS:-}
+      PYROSCOPE_TENANT_ID: ${PYROSCOPE_TENANT_ID:-agenteos}
+      OTEL_RESOURCE_ATTRIBUTES: tenant.id=agenteos,ambiente=${OBS_AMBIENTE:-prd},deployment.environment=${OBS_AMBIENTE:-prd}
       DEBUG: ${DEBUG:-false}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
       SENTRY_DSN: ${SENTRY_DSN:-}
@@ -619,7 +646,7 @@ services:
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@dataagile.com.br}
       INVITE_LINK_BASE: ${INVITE_LINK_BASE:-http://localhost:8001}
       WEB_BASE_URL: ${WEB_BASE_URL:-${INVITE_LINK_BASE:-}}
-      OTEL_SERVICE_NAME: mcp-server
+      OTEL_SERVICE_NAME: mcp-server-${OBS_AMBIENTE:-prd}
       MCP_ENABLED: ${MCP_ENABLED:-false}
       MCP_ALLOWED_TENANT_IDS: ${MCP_ALLOWED_TENANT_IDS:-[]}
       MCP_PLATFORM_TENANT_ID: ${MCP_PLATFORM_TENANT_ID:-}
@@ -643,6 +670,11 @@ services:
     - ${MCP_PORT:-127.0.0.1:8100}:8000
   agent-runtime:
     restart: unless-stopped
+    labels:
+      observabilidade.agenteos.metrics.port: '8000'
+      observabilidade.agenteos.metrics.service: agent-runtime-${OBS_AMBIENTE:-prd}
+      observabilidade.agenteos.metrics.ambiente: ${OBS_AMBIENTE:-prd}
+      observabilidade.agenteos.metrics.network: obs-agenteos-prd
     image: ${IMAGE_PREFIX:-docker.dataagile.com.br/agenteos/agenteos-}agent-runtime:${IMAGE_TAG:-latest}
     init: true
     command:
@@ -656,6 +688,13 @@ services:
       APP_MODE: ${APP_MODE:-standard}
       DEMO_FIXTURES_ROOT: ${DEMO_FIXTURES_ROOT:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OBS_AMBIENTE: ${OBS_AMBIENTE:-prd}
+      OBS_TENANT: agenteos
+      OBS_ORIGEM: ${OBS_ORIGEM:-producao}
+      OBS_OTLP_ENDPOINT: ${OBS_OTLP_ENDPOINT:-}
+      PYROSCOPE_SERVER_ADDRESS: ${PYROSCOPE_SERVER_ADDRESS:-}
+      PYROSCOPE_TENANT_ID: ${PYROSCOPE_TENANT_ID:-agenteos}
+      OTEL_RESOURCE_ATTRIBUTES: tenant.id=agenteos,ambiente=${OBS_AMBIENTE:-prd},deployment.environment=${OBS_AMBIENTE:-prd}
       DEBUG: ${DEBUG:-false}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
       SENTRY_DSN: ${SENTRY_DSN:-}
@@ -680,7 +719,7 @@ services:
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@dataagile.com.br}
       INVITE_LINK_BASE: ${INVITE_LINK_BASE:-http://localhost:8001}
       WEB_BASE_URL: ${WEB_BASE_URL:-${INVITE_LINK_BASE:-}}
-      OTEL_SERVICE_NAME: agent-runtime
+      OTEL_SERVICE_NAME: agent-runtime-${OBS_AMBIENTE:-prd}
       AGENTEOS_CDM_WRITE_TIMEOUT_S: ${AGENTEOS_CDM_WRITE_TIMEOUT_S:-100}
       AGENTEOS_CDM_WRITE_RECHECK_S: ${AGENTEOS_CDM_WRITE_RECHECK_S:-150}
       DATA_PLANE_SERVICE_TOKEN: ${SERVICE_TOKEN}
@@ -726,6 +765,13 @@ services:
       APP_MODE: ${APP_MODE:-standard}
       DEMO_FIXTURES_ROOT: ${DEMO_FIXTURES_ROOT:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OBS_AMBIENTE: ${OBS_AMBIENTE:-prd}
+      OBS_TENANT: agenteos
+      OBS_ORIGEM: ${OBS_ORIGEM:-producao}
+      OBS_OTLP_ENDPOINT: ${OBS_OTLP_ENDPOINT:-}
+      PYROSCOPE_SERVER_ADDRESS: ${PYROSCOPE_SERVER_ADDRESS:-}
+      PYROSCOPE_TENANT_ID: ${PYROSCOPE_TENANT_ID:-agenteos}
+      OTEL_RESOURCE_ATTRIBUTES: tenant.id=agenteos,ambiente=${OBS_AMBIENTE:-prd},deployment.environment=${OBS_AMBIENTE:-prd}
       DEBUG: ${DEBUG:-false}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
       SENTRY_DSN: ${SENTRY_DSN:-}
@@ -750,7 +796,7 @@ services:
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@dataagile.com.br}
       INVITE_LINK_BASE: ${INVITE_LINK_BASE:-http://localhost:8001}
       WEB_BASE_URL: ${WEB_BASE_URL:-${INVITE_LINK_BASE:-}}
-      OTEL_SERVICE_NAME: api-gateway-worker
+      OTEL_SERVICE_NAME: api-gateway-worker-${OBS_AMBIENTE:-prd}
       HATCHET_CLIENT_TOKEN: ${HATCHET_CLIENT_TOKEN:-}
       HATCHET_CLIENT_TLS_STRATEGY: none
       HATCHET_CLIENT_HOST_PORT: hatchet:7077
@@ -784,6 +830,13 @@ services:
       APP_MODE: ${APP_MODE:-standard}
       DEMO_FIXTURES_ROOT: ${DEMO_FIXTURES_ROOT:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OBS_AMBIENTE: ${OBS_AMBIENTE:-prd}
+      OBS_TENANT: agenteos
+      OBS_ORIGEM: ${OBS_ORIGEM:-producao}
+      OBS_OTLP_ENDPOINT: ${OBS_OTLP_ENDPOINT:-}
+      PYROSCOPE_SERVER_ADDRESS: ${PYROSCOPE_SERVER_ADDRESS:-}
+      PYROSCOPE_TENANT_ID: ${PYROSCOPE_TENANT_ID:-agenteos}
+      OTEL_RESOURCE_ATTRIBUTES: tenant.id=agenteos,ambiente=${OBS_AMBIENTE:-prd},deployment.environment=${OBS_AMBIENTE:-prd}
       DEBUG: ${DEBUG:-false}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
       SENTRY_DSN: ${SENTRY_DSN:-}
@@ -808,7 +861,7 @@ services:
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@dataagile.com.br}
       INVITE_LINK_BASE: ${INVITE_LINK_BASE:-http://localhost:8001}
       WEB_BASE_URL: ${WEB_BASE_URL:-${INVITE_LINK_BASE:-}}
-      OTEL_SERVICE_NAME: agent-runtime-worker
+      OTEL_SERVICE_NAME: agent-runtime-worker-${OBS_AMBIENTE:-prd}
       AGENTEOS_CDM_WRITE_TIMEOUT_S: ${AGENTEOS_CDM_WRITE_TIMEOUT_S:-100}
       AGENTEOS_CDM_WRITE_RECHECK_S: ${AGENTEOS_CDM_WRITE_RECHECK_S:-150}
       SCHEDULE_DISPATCH_ENABLED: ${SCHEDULE_DISPATCH_ENABLED:-false}
@@ -843,6 +896,11 @@ services:
     pull_policy: always
   data-plane:
     restart: unless-stopped
+    labels:
+      observabilidade.agenteos.metrics.port: '8000'
+      observabilidade.agenteos.metrics.service: data-plane-${OBS_AMBIENTE:-prd}
+      observabilidade.agenteos.metrics.ambiente: ${OBS_AMBIENTE:-prd}
+      observabilidade.agenteos.metrics.network: obs-agenteos-prd
     image: ${IMAGE_PREFIX:-docker.dataagile.com.br/agenteos/agenteos-}data-plane:${IMAGE_TAG:-latest}
     init: true
     environment:
@@ -850,6 +908,13 @@ services:
       APP_MODE: ${APP_MODE:-standard}
       DEMO_FIXTURES_ROOT: ${DEMO_FIXTURES_ROOT:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OBS_AMBIENTE: ${OBS_AMBIENTE:-prd}
+      OBS_TENANT: agenteos
+      OBS_ORIGEM: ${OBS_ORIGEM:-producao}
+      OBS_OTLP_ENDPOINT: ${OBS_OTLP_ENDPOINT:-}
+      PYROSCOPE_SERVER_ADDRESS: ${PYROSCOPE_SERVER_ADDRESS:-}
+      PYROSCOPE_TENANT_ID: ${PYROSCOPE_TENANT_ID:-agenteos}
+      OTEL_RESOURCE_ATTRIBUTES: tenant.id=agenteos,ambiente=${OBS_AMBIENTE:-prd},deployment.environment=${OBS_AMBIENTE:-prd}
       DEBUG: ${DEBUG:-false}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
       SENTRY_DSN: ${SENTRY_DSN:-}
@@ -874,7 +939,7 @@ services:
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@dataagile.com.br}
       INVITE_LINK_BASE: ${INVITE_LINK_BASE:-http://localhost:8001}
       WEB_BASE_URL: ${WEB_BASE_URL:-${INVITE_LINK_BASE:-}}
-      OTEL_SERVICE_NAME: data-plane
+      OTEL_SERVICE_NAME: data-plane-${OBS_AMBIENTE:-prd}
       AGENTEOS_DATATOOLS_TIMEOUT_S: ${AGENTEOS_DATATOOLS_TIMEOUT_S:-90}
       LEDGER_LOCK_TTL_MS: ${LEDGER_LOCK_TTL_MS:-120000}
       SERVICE_TOKEN: ${SERVICE_TOKEN:?SERVICE_TOKEN required}
@@ -888,6 +953,11 @@ services:
     pull_policy: always
   retrieval:
     restart: unless-stopped
+    labels:
+      observabilidade.agenteos.metrics.port: '8000'
+      observabilidade.agenteos.metrics.service: retrieval-${OBS_AMBIENTE:-prd}
+      observabilidade.agenteos.metrics.ambiente: ${OBS_AMBIENTE:-prd}
+      observabilidade.agenteos.metrics.network: obs-agenteos-prd
     image: ${IMAGE_PREFIX:-docker.dataagile.com.br/agenteos/agenteos-}retrieval:${IMAGE_TAG:-latest}
     init: true
     environment:
@@ -895,6 +965,13 @@ services:
       APP_MODE: ${APP_MODE:-standard}
       DEMO_FIXTURES_ROOT: ${DEMO_FIXTURES_ROOT:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OBS_AMBIENTE: ${OBS_AMBIENTE:-prd}
+      OBS_TENANT: agenteos
+      OBS_ORIGEM: ${OBS_ORIGEM:-producao}
+      OBS_OTLP_ENDPOINT: ${OBS_OTLP_ENDPOINT:-}
+      PYROSCOPE_SERVER_ADDRESS: ${PYROSCOPE_SERVER_ADDRESS:-}
+      PYROSCOPE_TENANT_ID: ${PYROSCOPE_TENANT_ID:-agenteos}
+      OTEL_RESOURCE_ATTRIBUTES: tenant.id=agenteos,ambiente=${OBS_AMBIENTE:-prd},deployment.environment=${OBS_AMBIENTE:-prd}
       DEBUG: ${DEBUG:-false}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
       SENTRY_DSN: ${SENTRY_DSN:-}
@@ -919,7 +996,7 @@ services:
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@dataagile.com.br}
       INVITE_LINK_BASE: ${INVITE_LINK_BASE:-http://localhost:8001}
       WEB_BASE_URL: ${WEB_BASE_URL:-${INVITE_LINK_BASE:-}}
-      OTEL_SERVICE_NAME: retrieval
+      OTEL_SERVICE_NAME: retrieval-${OBS_AMBIENTE:-prd}
       QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
     depends_on:
       db-migrate:
@@ -931,6 +1008,11 @@ services:
     pull_policy: always
   channels:
     restart: unless-stopped
+    labels:
+      observabilidade.agenteos.metrics.port: '8000'
+      observabilidade.agenteos.metrics.service: channels-${OBS_AMBIENTE:-prd}
+      observabilidade.agenteos.metrics.ambiente: ${OBS_AMBIENTE:-prd}
+      observabilidade.agenteos.metrics.network: obs-agenteos-prd
     image: ${IMAGE_PREFIX:-docker.dataagile.com.br/agenteos/agenteos-}channels:${IMAGE_TAG:-latest}
     init: true
     environment:
@@ -938,6 +1020,13 @@ services:
       APP_MODE: ${APP_MODE:-standard}
       DEMO_FIXTURES_ROOT: ${DEMO_FIXTURES_ROOT:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OBS_AMBIENTE: ${OBS_AMBIENTE:-prd}
+      OBS_TENANT: agenteos
+      OBS_ORIGEM: ${OBS_ORIGEM:-producao}
+      OBS_OTLP_ENDPOINT: ${OBS_OTLP_ENDPOINT:-}
+      PYROSCOPE_SERVER_ADDRESS: ${PYROSCOPE_SERVER_ADDRESS:-}
+      PYROSCOPE_TENANT_ID: ${PYROSCOPE_TENANT_ID:-agenteos}
+      OTEL_RESOURCE_ATTRIBUTES: tenant.id=agenteos,ambiente=${OBS_AMBIENTE:-prd},deployment.environment=${OBS_AMBIENTE:-prd}
       DEBUG: ${DEBUG:-false}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
       SENTRY_DSN: ${SENTRY_DSN:-}
@@ -962,7 +1051,7 @@ services:
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@dataagile.com.br}
       INVITE_LINK_BASE: ${INVITE_LINK_BASE:-http://localhost:8001}
       WEB_BASE_URL: ${WEB_BASE_URL:-${INVITE_LINK_BASE:-}}
-      OTEL_SERVICE_NAME: channels
+      OTEL_SERVICE_NAME: channels-${OBS_AMBIENTE:-prd}
       SERVICE_TOKEN: ${SERVICE_TOKEN:?SERVICE_TOKEN required}
       SHORT_LINK_HMAC_SECRET: ${SHORT_LINK_HMAC_SECRET:?SHORT_LINK_HMAC_SECRET required}
       API_GATEWAY_INTERNAL_TOKEN: ${INTERNAL_TOKEN:?INTERNAL_TOKEN required}
@@ -979,6 +1068,11 @@ services:
     pull_policy: always
   hitl-service:
     restart: unless-stopped
+    labels:
+      observabilidade.agenteos.metrics.port: '8000'
+      observabilidade.agenteos.metrics.service: hitl-service-${OBS_AMBIENTE:-prd}
+      observabilidade.agenteos.metrics.ambiente: ${OBS_AMBIENTE:-prd}
+      observabilidade.agenteos.metrics.network: obs-agenteos-prd
     image: ${IMAGE_PREFIX:-docker.dataagile.com.br/agenteos/agenteos-}hitl-service:${IMAGE_TAG:-latest}
     init: true
     profiles:
@@ -994,6 +1088,13 @@ services:
       APP_MODE: ${APP_MODE:-standard}
       DEMO_FIXTURES_ROOT: ${DEMO_FIXTURES_ROOT:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OBS_AMBIENTE: ${OBS_AMBIENTE:-prd}
+      OBS_TENANT: agenteos
+      OBS_ORIGEM: ${OBS_ORIGEM:-producao}
+      OBS_OTLP_ENDPOINT: ${OBS_OTLP_ENDPOINT:-}
+      PYROSCOPE_SERVER_ADDRESS: ${PYROSCOPE_SERVER_ADDRESS:-}
+      PYROSCOPE_TENANT_ID: ${PYROSCOPE_TENANT_ID:-agenteos}
+      OTEL_RESOURCE_ATTRIBUTES: tenant.id=agenteos,ambiente=${OBS_AMBIENTE:-prd},deployment.environment=${OBS_AMBIENTE:-prd}
       DEBUG: ${DEBUG:-false}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
       SENTRY_DSN: ${SENTRY_DSN:-}
@@ -1018,7 +1119,7 @@ services:
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@dataagile.com.br}
       INVITE_LINK_BASE: ${INVITE_LINK_BASE:-http://localhost:8001}
       WEB_BASE_URL: ${WEB_BASE_URL:-${INVITE_LINK_BASE:-}}
-      OTEL_SERVICE_NAME: hitl-service
+      OTEL_SERVICE_NAME: hitl-service-${OBS_AMBIENTE:-prd}
       SERVICE_TOKEN: ${SERVICE_TOKEN:-}
       HATCHET_CLIENT_TOKEN: ${HATCHET_CLIENT_TOKEN:-}
       HATCHET_CLIENT_TLS_STRATEGY: none
@@ -1052,6 +1153,13 @@ services:
       APP_MODE: ${APP_MODE:-standard}
       DEMO_FIXTURES_ROOT: ${DEMO_FIXTURES_ROOT:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OBS_AMBIENTE: ${OBS_AMBIENTE:-prd}
+      OBS_TENANT: agenteos
+      OBS_ORIGEM: ${OBS_ORIGEM:-producao}
+      OBS_OTLP_ENDPOINT: ${OBS_OTLP_ENDPOINT:-}
+      PYROSCOPE_SERVER_ADDRESS: ${PYROSCOPE_SERVER_ADDRESS:-}
+      PYROSCOPE_TENANT_ID: ${PYROSCOPE_TENANT_ID:-agenteos}
+      OTEL_RESOURCE_ATTRIBUTES: tenant.id=agenteos,ambiente=${OBS_AMBIENTE:-prd},deployment.environment=${OBS_AMBIENTE:-prd}
       DEBUG: ${DEBUG:-false}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
       SENTRY_DSN: ${SENTRY_DSN:-}
@@ -1076,7 +1184,7 @@ services:
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@dataagile.com.br}
       INVITE_LINK_BASE: ${INVITE_LINK_BASE:-http://localhost:8001}
       WEB_BASE_URL: ${WEB_BASE_URL:-${INVITE_LINK_BASE:-}}
-      OTEL_SERVICE_NAME: hitl-service-worker
+      OTEL_SERVICE_NAME: hitl-service-worker-${OBS_AMBIENTE:-prd}
       HATCHET_CLIENT_TOKEN: ${HATCHET_CLIENT_TOKEN:-}
       HATCHET_CLIENT_TLS_STRATEGY: none
       HATCHET_CLIENT_HOST_PORT: hatchet:7077
@@ -1098,6 +1206,11 @@ services:
     pull_policy: always
   evaluator:
     restart: unless-stopped
+    labels:
+      observabilidade.agenteos.metrics.port: '8000'
+      observabilidade.agenteos.metrics.service: evaluator-${OBS_AMBIENTE:-prd}
+      observabilidade.agenteos.metrics.ambiente: ${OBS_AMBIENTE:-prd}
+      observabilidade.agenteos.metrics.network: obs-agenteos-prd
     image: ${IMAGE_PREFIX:-docker.dataagile.com.br/agenteos/agenteos-}evaluator:${IMAGE_TAG:-latest}
     init: true
     profiles:
@@ -1113,6 +1226,13 @@ services:
       APP_MODE: ${APP_MODE:-standard}
       DEMO_FIXTURES_ROOT: ${DEMO_FIXTURES_ROOT:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OBS_AMBIENTE: ${OBS_AMBIENTE:-prd}
+      OBS_TENANT: agenteos
+      OBS_ORIGEM: ${OBS_ORIGEM:-producao}
+      OBS_OTLP_ENDPOINT: ${OBS_OTLP_ENDPOINT:-}
+      PYROSCOPE_SERVER_ADDRESS: ${PYROSCOPE_SERVER_ADDRESS:-}
+      PYROSCOPE_TENANT_ID: ${PYROSCOPE_TENANT_ID:-agenteos}
+      OTEL_RESOURCE_ATTRIBUTES: tenant.id=agenteos,ambiente=${OBS_AMBIENTE:-prd},deployment.environment=${OBS_AMBIENTE:-prd}
       DEBUG: ${DEBUG:-false}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
       SENTRY_DSN: ${SENTRY_DSN:-}
@@ -1137,7 +1257,7 @@ services:
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@dataagile.com.br}
       INVITE_LINK_BASE: ${INVITE_LINK_BASE:-http://localhost:8001}
       WEB_BASE_URL: ${WEB_BASE_URL:-${INVITE_LINK_BASE:-}}
-      OTEL_SERVICE_NAME: evaluator
+      OTEL_SERVICE_NAME: evaluator-${OBS_AMBIENTE:-prd}
       HATCHET_CLIENT_TOKEN: ${HATCHET_CLIENT_TOKEN:-}
       HATCHET_CLIENT_TLS_STRATEGY: none
       HATCHET_CLIENT_HOST_PORT: hatchet:7077
@@ -1175,6 +1295,13 @@ services:
       APP_MODE: ${APP_MODE:-standard}
       DEMO_FIXTURES_ROOT: ${DEMO_FIXTURES_ROOT:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OBS_AMBIENTE: ${OBS_AMBIENTE:-prd}
+      OBS_TENANT: agenteos
+      OBS_ORIGEM: ${OBS_ORIGEM:-producao}
+      OBS_OTLP_ENDPOINT: ${OBS_OTLP_ENDPOINT:-}
+      PYROSCOPE_SERVER_ADDRESS: ${PYROSCOPE_SERVER_ADDRESS:-}
+      PYROSCOPE_TENANT_ID: ${PYROSCOPE_TENANT_ID:-agenteos}
+      OTEL_RESOURCE_ATTRIBUTES: tenant.id=agenteos,ambiente=${OBS_AMBIENTE:-prd},deployment.environment=${OBS_AMBIENTE:-prd}
       DEBUG: ${DEBUG:-false}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
       SENTRY_DSN: ${SENTRY_DSN:-}
@@ -1199,7 +1326,7 @@ services:
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@dataagile.com.br}
       INVITE_LINK_BASE: ${INVITE_LINK_BASE:-http://localhost:8001}
       WEB_BASE_URL: ${WEB_BASE_URL:-${INVITE_LINK_BASE:-}}
-      OTEL_SERVICE_NAME: evaluator-worker
+      OTEL_SERVICE_NAME: evaluator-worker-${OBS_AMBIENTE:-prd}
       HATCHET_CLIENT_TOKEN: ${HATCHET_CLIENT_TOKEN:-}
       HATCHET_CLIENT_TLS_STRATEGY: none
       HATCHET_CLIENT_HOST_PORT: hatchet:7077
@@ -1232,12 +1359,24 @@ services:
     pull_policy: always
   platform-console:
     restart: unless-stopped
+    labels:
+      observabilidade.agenteos.metrics.port: '8000'
+      observabilidade.agenteos.metrics.service: platform-console-${OBS_AMBIENTE:-prd}
+      observabilidade.agenteos.metrics.ambiente: ${OBS_AMBIENTE:-prd}
+      observabilidade.agenteos.metrics.network: obs-agenteos-prd
     image: ${IMAGE_PREFIX:-docker.dataagile.com.br/agenteos/agenteos-}platform-console:${IMAGE_TAG:-latest}
     environment:
       APP_ENV: ${APP_ENV:-development}
       APP_MODE: ${APP_MODE:-standard}
       DEMO_FIXTURES_ROOT: ${DEMO_FIXTURES_ROOT:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OBS_AMBIENTE: ${OBS_AMBIENTE:-prd}
+      OBS_TENANT: agenteos
+      OBS_ORIGEM: ${OBS_ORIGEM:-producao}
+      OBS_OTLP_ENDPOINT: ${OBS_OTLP_ENDPOINT:-}
+      PYROSCOPE_SERVER_ADDRESS: ${PYROSCOPE_SERVER_ADDRESS:-}
+      PYROSCOPE_TENANT_ID: ${PYROSCOPE_TENANT_ID:-agenteos}
+      OTEL_RESOURCE_ATTRIBUTES: tenant.id=agenteos,ambiente=${OBS_AMBIENTE:-prd},deployment.environment=${OBS_AMBIENTE:-prd}
       DEBUG: ${DEBUG:-false}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
       SENTRY_DSN: ${SENTRY_DSN:-}
@@ -1262,7 +1401,7 @@ services:
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@dataagile.com.br}
       INVITE_LINK_BASE: ${INVITE_LINK_BASE:?INVITE_LINK_BASE required (e.g. https://yourdomain)}
       WEB_BASE_URL: ${WEB_BASE_URL:-${INVITE_LINK_BASE:-}}
-      OTEL_SERVICE_NAME: platform-console
+      OTEL_SERVICE_NAME: platform-console-${OBS_AMBIENTE:-prd}
       APP_MFA_MASTER_KEY: ${APP_MFA_MASTER_KEY:?APP_MFA_MASTER_KEY required}
       JWT_INTERNAL_SECRET: ${JWT_INTERNAL_SECRET:?JWT_INTERNAL_SECRET required}
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?INTERNAL_TOKEN required}
